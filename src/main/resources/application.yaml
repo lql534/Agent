@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: MCP-AI
+
+server:
+  port: 8080
+
+ai-service:
+  python:
+    base-url: http://localhost:8000
+    connect-timeout: 30s
+    read-timeout: 300s
+
+qdrant:
+  host: localhost
+  port: 6333
+  collection-name: table_schema
+  vector-size: 768
+  top-k: 10
+
+elasticsearch:
+  host: localhost
+  port: 9200
+  index-name: table_cells
+
+llm:
+  provider: openai
+  api-key: ${LLM_API_KEY:}
+  base-url: https://api.openai.com/v1
+  model: gpt-4o
+  temperature: 0.1
+  max-tokens: 4096
+
+sse:
+  timeout: 300000
+  retry-timeout: 3000
+
+dgp:
+  protocol-version: v1.0
+  governance-enabled: true
+
+agent:
+  react:
+    max-iterations: 10
+    think-timeout: 60s
+  plan-executor:
+    max-plan-steps: 8
+    dynamic-update: true
+
+nl2sql:
+  rewrite-enabled: true
+  field-rerank-topk: 5
+  sql-validate: true
+
+table-rag:
+  stage1-table-topk: 5
+  stage2-field-topk: 10
+  vector-weight: 0.6
+  cell-weight: 0.4
+  m-schema-validate: true
+
+logging:
+  level:
+    com.gzu.mcpai: DEBUG
+    org.springframework.web.reactive: INFO
