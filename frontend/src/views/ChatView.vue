@@ -1,5 +1,6 @@
 <template>
   <div class="chat-view">
+    <el-card class="chat-card" shadow="never">
     <div class="chat-container">
       <div class="chat-messages" ref="messagesContainer">
         <div v-if="messages.length === 0" class="welcome-message">
@@ -7,9 +8,9 @@
           <h2>欢迎使用智析智能体平台</h2>
           <p>我可以帮您查询数据、分析趋势、生成报告</p>
           <div class="suggestion-chips">
-            <button v-for="s in suggestions" :key="s" class="chip" @click="sendMessage(s)">
+            <el-tag v-for="s in suggestions" :key="s" class="chip" effect="plain" @click="sendMessage(s)">
               {{ s }}
-            </button>
+            </el-tag>
           </div>
         </div>
 
@@ -26,6 +27,40 @@
               <div v-if="msg.type === 'SQL'" class="sql-block">
                 <pre><code>{{ msg.content }}</code></pre>
               </div>
+              <template v-else-if="msg.type === 'DATA' && msg.sqlData">
+                <div v-if="msg.sqlData.success === false && msg.sqlData.error" class="data-error">
+                  {{ msg.sqlData.error }}
+                </div>
+                <div v-else>
+                  <div class="data-meta" v-if="msg.sqlData.sql">
+                    <span class="data-meta-label">执行耗时</span>
+                    <span>{{ msg.sqlData.executionTimeMs }}ms</span>
+                    <span class="data-meta-label">返回行数</span>
+                    <span>{{ msg.sqlData.rowCount }}</span>
+                    <template v-if="msg.sqlData.riskLevel">
+                      <span class="data-meta-label">风险</span>
+                      <span :class="['risk-tag', 'risk-' + (msg.sqlData.riskLevel || '').toLowerCase()]">
+                        {{ msg.sqlData.riskLevel }}
+                      </span>
+                    </template>
+                  </div>
+                  <div class="table-wrap" v-if="msg.sqlData.data && msg.sqlData.data.length > 0">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th v-for="col in msg.sqlData.columns" :key="col">{{ col }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(row, ri) in msg.sqlData.data" :key="ri">
+                          <td v-for="col in msg.sqlData.columns || []" :key="col">{{ formatCell(row[col]) }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div v-else class="data-empty">查询无结果</div>
+                </div>
+              </template>
               <div v-else class="message-text">{{ msg.content }}</div>
             </div>
           </div>
@@ -44,31 +79,28 @@
       </div>
 
       <div class="chat-input-area">
-        <textarea
+        <el-input
           v-model="inputText"
-          class="chat-input"
+          type="textarea"
+          :rows="2"
           placeholder="输入您的问题，例如：查询上个月销售额Top10产品..."
           @keydown.enter.exact.prevent="sendMessage(inputText)"
           :disabled="isStreaming"
-          rows="2"
-        ></textarea>
-        <button
-          class="send-button"
-          @click="sendMessage(inputText)"
-          :disabled="isStreaming || !inputText.trim()"
-        >
+        />
+        <el-button type="primary" @click="sendMessage(inputText)" :disabled="isStreaming || !inputText.trim()">
           发送
-        </button>
+        </el-button>
       </div>
     </div>
+    </el-card>
 
-    <div class="side-panel" v-if="currentSql || currentThink">
+    <el-card v-if="currentSql || currentThink" class="side-panel" shadow="never">
       <ThinkingChain
         :think="currentThink"
         :act="currentAct"
         :sql="currentSql"
       />
-    </div>
+    </el-card>
   </div>
 </template>
 
@@ -100,10 +132,17 @@ function typeLabel(type: string): string {
     THINK: '思考',
     ACT: '行动',
     SQL: 'SQL',
+    DATA: '数据',
     RESULT: '结果',
     ERROR: '错误'
   }
   return labels[type] || type
+}
+
+function formatCell(value: any): string {
+  if (value === null || value === undefined) return '-'
+  if (value instanceof Object) return JSON.stringify(value)
+  return String(value)
 }
 
 function sendMessage(text: string) {
@@ -185,6 +224,26 @@ function handleSseEvent(eventType: string, data: string) {
       chatStore.addMessage(resultMsg)
       break
     }
+    case 'DATA': {
+      let sqlData: any = null
+      try {
+        sqlData = JSON.parse(data)
+      } catch (e) {
+        sqlData = { success: false, error: '无法解析查询结果' }
+      }
+      const dataMsg: ChatMessage = {
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: '',
+        type: 'DATA',
+        timestamp: new Date().toISOString(),
+        sessionId: chatStore.sessionId,
+        sqlData
+      }
+      messages.value.push(dataMsg)
+      chatStore.addMessage(dataMsg)
+      break
+    }
     case 'ERROR': {
       const errMsg: ChatMessage = {
         id: Date.now().toString(),
@@ -220,17 +279,31 @@ function scrollToBottom() {
 <style scoped>
 .chat-view {
   display: flex;
+  height: calc(100vh - var(--ruoyi-navbar-height) - 32px);
+  gap: 12px;
+}
+
+.chat-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+}
+
+.chat-card :deep(.el-card__body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   height: 100%;
-  gap: 0;
 }
 
 .chat-container {
   flex: 1;
   display: flex;
   flex-direction: column;
-  max-width: 900px;
-  margin: 0 auto;
   width: 100%;
+  min-height: 0;
 }
 
 .chat-messages {
@@ -269,19 +342,7 @@ function scrollToBottom() {
 }
 
 .chip {
-  padding: 8px 16px;
-  border: 1px solid #d0d7de;
-  border-radius: 20px;
-  background: #fff;
-  color: #1a73e8;
-  font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s;
-}
-
-.chip:hover {
-  background: #e8f0fe;
-  border-color: #1a73e8;
 }
 
 .message {
@@ -307,7 +368,7 @@ function scrollToBottom() {
 }
 
 .message.user .message-avatar {
-  background: #1a73e8;
+  background: #409eff;
   color: #fff;
 }
 
@@ -336,7 +397,7 @@ function scrollToBottom() {
 }
 
 .message-type {
-  color: #1a73e8;
+  color: #409eff;
   font-size: 11px;
 }
 
@@ -372,6 +433,66 @@ function scrollToBottom() {
   padding: 8px 0;
 }
 
+.data-error {
+  color: #d93025;
+  font-size: 13px;
+  padding: 4px 0;
+}
+
+.data-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.data-meta-label {
+  color: #999;
+}
+
+.table-wrap {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  background: #f5f7fa;
+  color: #333;
+  font-weight: 600;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e0e0e0;
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #f0f0f0;
+  color: #444;
+  white-space: nowrap;
+}
+
+.data-table tbody tr:hover {
+  background: #f8faff;
+}
+
+.data-empty {
+  color: #999;
+  font-size: 13px;
+  padding: 8px 0;
+}
+
 .think-badge, .act-badge {
   font-size: 12px;
   padding: 2px 8px;
@@ -402,53 +523,19 @@ function scrollToBottom() {
   display: flex;
   gap: 12px;
   padding: 16px 24px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--ruoyi-border);
   background: #fff;
+  align-items: flex-end;
 }
 
-.chat-input {
+.chat-input-area .el-textarea {
   flex: 1;
-  padding: 10px 14px;
-  border: 1px solid #d0d7de;
-  border-radius: 8px;
-  font-size: 14px;
-  resize: none;
-  outline: none;
-  font-family: inherit;
-  transition: border-color 0.2s;
-}
-
-.chat-input:focus {
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
-}
-
-.send-button {
-  padding: 10px 24px;
-  background: #1a73e8;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-  white-space: nowrap;
-}
-
-.send-button:hover:not(:disabled) {
-  background: #1557b0;
-}
-
-.send-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .side-panel {
   width: 320px;
-  border-left: 1px solid #e0e0e0;
-  overflow-y: auto;
   flex-shrink: 0;
+  border-radius: 4px;
+  overflow-y: auto;
 }
 </style>

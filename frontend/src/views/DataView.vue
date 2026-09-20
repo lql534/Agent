@@ -1,48 +1,45 @@
 <template>
   <div class="data-view">
-    <div class="data-header">
-      <h2>数据分析工具</h2>
-      <div class="data-tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          :class="['tab', { active: activeTab === tab.key }]"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
-    </div>
-
-    <div class="data-content">
-      <div class="query-section">
-        <textarea
-          v-model="query"
-          class="query-input"
-          placeholder="输入查询描述..."
-          rows="3"
-        ></textarea>
-        <div class="query-actions">
-          <button class="btn btn-primary" @click="runTableRAG">TableRAG 检索</button>
-          <button class="btn btn-primary" @click="runNL2SQL">生成 SQL</button>
-          <button class="btn btn-primary" @click="runAnalysis">执行分析</button>
+    <el-card shadow="never" class="query-card">
+      <template #header>
+        <div class="card-header">
+          <span class="card-title">数据分析工具</span>
+          <el-tabs v-model="activeTab" class="header-tabs">
+            <el-tab-pane v-for="tab in tabs" :key="tab.key" :label="tab.label" :name="tab.key" />
+          </el-tabs>
         </div>
-      </div>
+      </template>
 
-      <div class="results-section" v-if="results.length > 0">
-        <div class="result-panel" v-for="(r, i) in results" :key="i">
+      <el-input
+        v-model="query"
+        type="textarea"
+        :rows="3"
+        placeholder="输入查询描述，例如：分析最近三个月销售趋势..."
+      />
+      <div class="query-actions">
+        <el-button type="primary" @click="runTableRAG">TableRAG 检索</el-button>
+        <el-button type="primary" plain @click="runNL2SQL">生成 SQL</el-button>
+        <el-button type="success" @click="runAnalysis">执行分析</el-button>
+      </div>
+    </el-card>
+
+    <div class="results-section" v-if="results.length > 0">
+      <el-card v-for="(r, i) in results" :key="i" shadow="hover" class="result-panel">
+        <template #header>
           <div class="result-header">
-            <span class="result-type">{{ r.type }}</span>
+            <el-tag type="primary" effect="plain">{{ r.type }}</el-tag>
             <span class="result-time">{{ r.time }}</span>
           </div>
-          <SqlPreview v-if="r.sql" :sql="r.sql" :explanation="r.explanation" />
-          <ChartPanel v-if="r.chartData" :data="r.chartData" :type="r.chartType || 'line'" />
-          <div class="result-json" v-else>
-            <pre>{{ JSON.stringify(r.data, null, 2) }}</pre>
-          </div>
+        </template>
+        <SqlPreview v-if="r.sql" :sql="r.sql" :explanation="r.explanation" />
+        <ChartPanel v-if="r.chartData" :data="r.chartData" :type="r.chartType || 'line'" />
+        <div class="result-json" v-else>
+          <pre>{{ JSON.stringify(r.data, null, 2) }}</pre>
         </div>
-      </div>
+      </el-card>
     </div>
+
+    <el-empty v-else description="输入查询后点击上方按钮开始分析" />
   </div>
 </template>
 
@@ -119,76 +116,34 @@ async function runAnalysis() {
 .data-view {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  padding: 24px;
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
+  gap: 16px;
+  max-width: 1100px;
 }
 
-.data-header {
-  margin-bottom: 20px;
+.query-card {
+  border-radius: 4px;
 }
 
-.data-header h2 {
-  font-size: 20px;
-  color: #333;
-  margin: 0 0 12px 0;
-}
-
-.data-tabs {
+.card-header {
   display: flex;
-  gap: 4px;
-  background: #e8f0fe;
-  border-radius: 8px;
-  padding: 4px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.tab {
-  padding: 8px 16px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-  color: #555;
-  transition: all 0.2s;
-}
-
-.tab.active {
-  background: #fff;
-  color: #1a73e8;
+.card-title {
+  font-size: 16px;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  color: var(--ruoyi-text);
 }
 
-.data-content {
-  flex: 1;
-  overflow-y: auto;
+.header-tabs {
+  margin-bottom: -8px;
 }
 
-.query-section {
-  background: #fff;
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  margin-bottom: 20px;
-}
-
-.query-input {
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid #d0d7de;
-  border-radius: 8px;
-  font-size: 14px;
-  resize: none;
-  outline: none;
-  font-family: inherit;
-  box-sizing: border-box;
-}
-
-.query-input:focus {
-  border-color: #1a73e8;
+.header-tabs :deep(.el-tabs__header) {
+  margin: 0;
 }
 
 .query-actions {
@@ -197,63 +152,32 @@ async function runAnalysis() {
   margin-top: 12px;
 }
 
-.btn {
-  padding: 8px 20px;
-  border: none;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.btn-primary {
-  background: #1a73e8;
-  color: #fff;
-}
-
-.btn-primary:hover {
-  background: #1557b0;
-}
-
 .results-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .result-panel {
-  background: #fff;
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
 }
 
 .result-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #eee;
-}
-
-.result-type {
-  font-weight: 600;
-  font-size: 14px;
-  color: #1a73e8;
 }
 
 .result-time {
   font-size: 12px;
-  color: #999;
+  color: #909399;
 }
 
 .result-json pre {
   font-size: 12px;
-  background: #f8f9fa;
+  background: #f5f7fa;
   padding: 12px;
-  border-radius: 6px;
+  border-radius: 4px;
   overflow-x: auto;
   margin: 0;
 }

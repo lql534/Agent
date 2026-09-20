@@ -1,0 +1,14 @@
+/* 若依风格主题变量 */
+:root {
+  --ruoyi-sidebar-width: 210px;
+  --ruoyi-sidebar-bg: #304156;
+  --ruoyi-sidebar-text: #bfcbd9;
+  --ruoyi-sidebar-active: #409eff;
+  --ruoyi-sidebar-hover: #263445;
+  --ruoyi-navbar-height: 50px;
+  --ruoyi-navbar-bg: #ffffff;
+  --ruoyi-main-bg: #f0f2f5;
+  --ruoyi-border: #e6ebf5;
+  --ruoyi-text: #303133;
+  --ruoyi-text-secondary: #606266;
+}
